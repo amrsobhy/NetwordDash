@@ -244,7 +244,22 @@ def _mac_ssid(value: str) -> str:
     return "" if not value or value.lower() == "<redacted>" else value
 
 
+_MAC_WIFI_CACHE: dict[str, tuple[float, dict[str, Any]]] = {}
+_MAC_WIFI_TTL = 20.0
+
+
 def _mac_wifi(dev: str) -> dict[str, Any]:
+    # system_profiler takes 1-4 s, far longer than every other probe, so its
+    # result is kept longer than the snapshot TTL.
+    cached = _MAC_WIFI_CACHE.get(dev)
+    if cached and time.time() - cached[0] < _MAC_WIFI_TTL:
+        return dict(cached[1])
+    out = _mac_wifi_probe(dev)
+    _MAC_WIFI_CACHE[dev] = (time.time(), out)
+    return dict(out)
+
+
+def _mac_wifi_probe(dev: str) -> dict[str, Any]:
     out: dict[str, Any] = {}
     r = run(["system_profiler", "SPAirPortDataType", "-json"], timeout=15)
     if not r.ok:

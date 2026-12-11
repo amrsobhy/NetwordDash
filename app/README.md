@@ -158,8 +158,9 @@ Changing DNS needs administrator rights:
 
 - **Linux:** start the app with `sudo ./linux-run.sh`, or let your desktop's
   PolicyKit prompt appear (works on most Mint/Ubuntu setups).
-- **macOS:** approve the administrator password prompt that macOS shows, or
-  start the app with `sudo ./mac-run.command`.
+- **macOS:** administrator accounts can switch DNS directly. Other accounts
+  get the macOS administrator prompt; you can also start the app with
+  `sudo ./mac-run.command`.
 - **Windows:** run the terminal as Administrator.
 
 The current DNS servers are read back after the change, so the UI only reports
@@ -239,12 +240,12 @@ does not do that.
 present on Linux Mint, Ubuntu and most desktop distributions.
 
 **macOS** uses `route`, `ifconfig`, `netstat`, `arp`, `ping`, `scutil`,
-`system_profiler` and `networksetup`, all part of the base system. macOS 14.4
-and later hide the Wi-Fi network name from apps without Location Services
-access, so the dashboard shows the service name ("Wi-Fi") instead of the SSID;
-signal, channel, rate and security are still shown. The first scan may trigger
-a "Python would like to find devices on your local network" prompt: allow it,
-or the device list stays empty.
+`system_profiler` and `networksetup`, all part of the base system. Recent macOS
+versions hide the Wi-Fi network name from apps without Location Services
+access; the dashboard then shows the service name ("Wi-Fi") instead of the
+SSID, while signal, channel, rate and security are still shown. If macOS asks
+whether Terminal or Python may find devices on your local network, allow it,
+or the device list may stay empty.
 
 **Windows** uses `ipconfig`, `arp -a`, `ping`, `netsh` and PowerShell for
 per-interface counters. Run as Administrator for DNS changes. Windows Firewall

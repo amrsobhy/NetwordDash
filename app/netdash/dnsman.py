@@ -152,35 +152,31 @@ def _mac_apply(iface: str, servers: list[str]) -> dict[str, Any]:
             "error": f"Could not find the network service for {iface or 'the active interface'}.",
             "hint": "Check System Settings > Network.",
         }
-    commands = [
-        ["networksetup", "-setdnsservers", service, *(servers or ["Empty"])],
-        ["dscacheutil", "-flushcache"],
-        ["killall", "-HUP", "mDNSResponder"],
-    ]
-    if is_admin():
-        r = run(commands[0], timeout=15)
-        # networksetup prints errors on stdout and still exits 0.
-        if r.ok and "error" not in r.out.lower():
-            for cmd in commands[1:]:
-                run(cmd, timeout=8)
-    else:
+    setdns = ["networksetup", "-setdnsservers", service, *(servers or ["Empty"])]
+    # Admin-group users may change DNS directly; networksetup reports errors
+    # on stdout and can still exit 0, so check the text too.
+    r = run(setdns, timeout=15)
+    if not r.ok or "error" in r.out.lower():
         # Same role as PolicyKit on Linux: macOS shows its own password prompt.
-        script = " && ".join(shlex.join(cmd) for cmd in commands)
+        script = shlex.join(setdns)
         escaped = script.replace("\\", "\\\\").replace('"', '\\"')
         r = run(
             ["osascript", "-e", f'do shell script "{escaped}" with administrator privileges'],
             timeout=120,
         )
-    message = (r.err or r.out or "").strip()
-    if not r.ok or "error" in r.out.lower():
-        if "-128" in message:
-            message = "The administrator prompt was cancelled."
-        return {
-            "ok": False,
-            "error": message.splitlines()[-1] if message else "networksetup failed",
-            "hint": "Changing DNS needs an administrator password. "
-                    "Approve the macOS prompt, or start NetDash with sudo.",
-        }
+        if not r.ok or "error" in r.out.lower():
+            message = (r.err or r.out or "").strip()
+            if "-128" in message:
+                message = "The administrator prompt was cancelled."
+            return {
+                "ok": False,
+                "error": message.splitlines()[-1] if message else "networksetup failed",
+                "hint": "Changing DNS needs an administrator account. "
+                        "Approve the macOS prompt, or start NetDash with sudo.",
+            }
+    run(["dscacheutil", "-flushcache"], timeout=8)
+    if is_admin():
+        run(["killall", "-HUP", "mDNSResponder"], timeout=8)
     return {"ok": True}
 
 
