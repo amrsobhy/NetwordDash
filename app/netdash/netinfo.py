@@ -439,7 +439,7 @@ def _udp_local_ip() -> str:
 
 _TERMUX_WIFI: tuple[float, dict[str, Any]] = (0.0, {})
 _TERMUX_WIFI_TTL = 10.0
-_TERMUX_WIFI_FAIL_TTL = 300.0
+_TERMUX_WIFI_FAIL_TTL = 60.0
 
 
 def _termux_wifi() -> dict[str, Any]:

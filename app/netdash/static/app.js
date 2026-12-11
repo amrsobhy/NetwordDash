@@ -1778,8 +1778,9 @@
       const settings = await api("/api/settings");
       const router = settings.router || {};
       if (!ui.routerHost.value) {
-        ui.routerHost.value = router.host ||
-          (state.snapshot && state.snapshot.network && state.snapshot.network.gateway) || "";
+        const net = (state.snapshot && state.snapshot.network) || {};
+        // A gateway NetDash only guessed is not offered as the login target.
+        ui.routerHost.value = router.host || (net.gateway_guessed ? "" : net.gateway) || "";
       }
       if (!ui.routerUser.value) ui.routerUser.value = router.username || "admin";
       ui.routerRemember.checked = router.remember !== false;

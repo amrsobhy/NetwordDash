@@ -270,6 +270,9 @@ an unrooted app can see, so on Android 10 and later:
   **Settings → Network & internet → Private DNS** instead;
 - on mobile data there is no LAN to scan, so only this phone is listed.
 
+If only the phone is listed while on Wi-Fi, install `iproute2` (or Termux:API)
+so NetDash can find the gateway, and check that no VPN is active.
+
 **Windows** uses `ipconfig`, `arp -a`, `ping`, `netsh` and PowerShell for
 per-interface counters. Run as Administrator for DNS changes. Windows Firewall
 may prompt the first time Python listens on a port; NetDash only binds to

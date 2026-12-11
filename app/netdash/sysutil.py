@@ -10,13 +10,19 @@ import sys
 from dataclasses import dataclass
 
 IS_WINDOWS = os.name == "nt"
-# Termux's Python reports sys.platform == "linux"; CPython 3.13+ Android builds
-# say "android". Android builds expose getandroidapilevel(), and Termux always
-# exports ANDROID_ROOT.
+# Termux's Python 3.13+ reports sys.platform == "android"; older builds say
+# "linux" but still expose getandroidapilevel(). ANDROID_ROOT/ANDROID_DATA are
+# only trusted on Linux, so a desktop with them set is never treated as a phone.
+# NETDASH_PLATFORM=android forces the Android code path (used by tests).
 IS_ANDROID = (
-    sys.platform == "android"
+    os.environ.get("NETDASH_PLATFORM") == "android"
+    or sys.platform == "android"
     or hasattr(sys, "getandroidapilevel")
-    or "ANDROID_ROOT" in os.environ
+    or (
+        sys.platform == "linux"
+        and "ANDROID_ROOT" in os.environ
+        and "ANDROID_DATA" in os.environ
+    )
 )
 IS_MACOS = sys.platform == "darwin" and not IS_ANDROID
 
