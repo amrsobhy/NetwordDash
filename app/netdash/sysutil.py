@@ -10,7 +10,15 @@ import sys
 from dataclasses import dataclass
 
 IS_WINDOWS = os.name == "nt"
-IS_MACOS = sys.platform == "darwin"
+# Termux's Python reports sys.platform == "linux"; CPython 3.13+ Android builds
+# say "android". Android builds expose getandroidapilevel(), and Termux always
+# exports ANDROID_ROOT.
+IS_ANDROID = (
+    sys.platform == "android"
+    or hasattr(sys, "getandroidapilevel")
+    or "ANDROID_ROOT" in os.environ
+)
+IS_MACOS = sys.platform == "darwin" and not IS_ANDROID
 
 
 @dataclass
@@ -51,6 +59,13 @@ def run(cmd: list[str] | str, timeout: float = 8.0) -> CmdResult:
 
 def have(name: str) -> bool:
     return shutil.which(name) is not None
+
+
+def ip_cmd() -> str:
+    """`ip`, or Android's own copy, which Termux does not put on PATH."""
+    if not have("ip") and os.path.exists("/system/bin/ip"):
+        return "/system/bin/ip"
+    return "ip"
 
 
 def is_admin() -> bool:
