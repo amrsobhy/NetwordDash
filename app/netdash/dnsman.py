@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+import shlex
 from typing import Any
 
-from .netinfo import NetworkInfo
-from .sysutil import IS_WINDOWS, have, is_admin, run
+from .netinfo import NetworkInfo, mac_service_for
+from .sysutil import IS_MACOS, IS_WINDOWS, have, is_admin, run
 
 PROFILES: dict[str, dict[str, Any]] = {
     "none": {
@@ -143,6 +144,46 @@ def _windows_apply(iface: str, servers: list[str]) -> dict[str, Any]:
     return {"ok": True}
 
 
+def _mac_apply(iface: str, servers: list[str]) -> dict[str, Any]:
+    service = mac_service_for(iface) if iface else ""
+    if not service:
+        return {
+            "ok": False,
+            "error": f"Could not find the network service for {iface or 'the active interface'}.",
+            "hint": "Check System Settings > Network.",
+        }
+    commands = [
+        ["networksetup", "-setdnsservers", service, *(servers or ["Empty"])],
+        ["dscacheutil", "-flushcache"],
+        ["killall", "-HUP", "mDNSResponder"],
+    ]
+    if is_admin():
+        r = run(commands[0], timeout=15)
+        # networksetup prints errors on stdout and still exits 0.
+        if r.ok and "error" not in r.out.lower():
+            for cmd in commands[1:]:
+                run(cmd, timeout=8)
+    else:
+        # Same role as PolicyKit on Linux: macOS shows its own password prompt.
+        script = " && ".join(shlex.join(cmd) for cmd in commands)
+        escaped = script.replace("\\", "\\\\").replace('"', '\\"')
+        r = run(
+            ["osascript", "-e", f'do shell script "{escaped}" with administrator privileges'],
+            timeout=120,
+        )
+    message = (r.err or r.out or "").strip()
+    if not r.ok or "error" in r.out.lower():
+        if "-128" in message:
+            message = "The administrator prompt was cancelled."
+        return {
+            "ok": False,
+            "error": message.splitlines()[-1] if message else "networksetup failed",
+            "hint": "Changing DNS needs an administrator password. "
+                    "Approve the macOS prompt, or start NetDash with sudo.",
+        }
+    return {"ok": True}
+
+
 class DnsManager:
     def __init__(self, netinfo: NetworkInfo):
         self.netinfo = netinfo
@@ -167,7 +208,12 @@ class DnsManager:
 
         snap = self.netinfo.snapshot(force=True)
         iface = snap.get("interface", "")
-        result = _windows_apply(iface, profile["servers"]) if IS_WINDOWS else _linux_apply(iface, profile["servers"])
+        if IS_WINDOWS:
+            result = _windows_apply(iface, profile["servers"])
+        elif IS_MACOS:
+            result = _mac_apply(iface, profile["servers"])
+        else:
+            result = _linux_apply(iface, profile["servers"])
 
         if not result.get("ok"):
             return {**result, "profile": profile_key}
